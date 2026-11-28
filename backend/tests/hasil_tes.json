@@ -1,0 +1,262 @@
+[
+  {
+    "id": "T1",
+    "uji": "Daya total",
+    "acuan": "765 W",
+    "hasil": "765 W",
+    "selisih": "",
+    "toleransi": "persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T1",
+    "uji": "N (metode lumen), N persis",
+    "acuan": "44,87 → 45 lampu",
+    "hasil": "44.8718 → 45 lampu",
+    "selisih": "",
+    "toleransi": "persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T1",
+    "uji": "W/m²",
+    "acuan": "9,56",
+    "hasil": "9.5625",
+    "selisih": "+0.0025",
+    "toleransi": "± 0,01",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T10",
+    "uji": "Heatmap hanya di dalam poligon",
+    "acuan": "tidak ada titik di luar",
+    "hasil": "1024 titik di dalam (64 m² / 0,0625 m² = 1024), 0 di luar",
+    "selisih": "",
+    "toleransi": "persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T10",
+    "uji": "Lampu di luar poligon ditolak",
+    "acuan": "ditolak",
+    "hasil": "ditolak: Lampu 3 (PH-EC17) di posisi (8; 6) m berada di luar denah dan ditolak.",
+    "selisih": "",
+    "toleransi": "persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T10",
+    "uji": "Luas poligon L",
+    "acuan": "64 m²",
+    "hasil": "64 m²",
+    "selisih": "",
+    "toleransi": "persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T2",
+    "uji": "Lux tepat di bawah lampu (h = 1,95 m, LLF 1, k 0)",
+    "acuan": "122,26 lux",
+    "hasil": "122.2621 lux",
+    "selisih": "+0.002%",
+    "toleransi": "1%",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T3",
+    "uji": "Lux pada r = h = 1,95 m",
+    "acuan": "28,06 lux",
+    "hasil": "28.0581 lux",
+    "selisih": "-0.007%",
+    "toleransi": "1%",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T4",
+    "uji": "Biaya per bulan",
+    "acuan": "Rp 265.247",
+    "hasil": "Rp 265.247 (tepat 265246.92)",
+    "selisih": "+0",
+    "toleransi": "Rp 1",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T4",
+    "uji": "kWh per bulan",
+    "acuan": "183,6 kWh",
+    "hasil": "183.6000 kWh",
+    "selisih": "",
+    "toleransi": "persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T5",
+    "uji": "Daya lampu 9 W, level 0,5, f = 0,1",
+    "acuan": "4,95 W",
+    "hasil": "4.950000 W",
+    "selisih": "",
+    "toleransi": "persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T5",
+    "uji": "Lumen pada level 0,5",
+    "acuan": "50% dari nominal",
+    "hasil": "50.0000% dari nominal",
+    "selisih": "",
+    "toleransi": "persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T6",
+    "uji": "CRI 80 terhadap minimum 80",
+    "acuan": "Lulus",
+    "hasil": "80 vs 80 → Lulus",
+    "selisih": "",
+    "toleransi": "status persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T6",
+    "uji": "Lux maksimum",
+    "acuan": "543,9",
+    "hasil": "543.852",
+    "selisih": "-0.009%",
+    "toleransi": "1%",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T6",
+    "uji": "Lux minimum",
+    "acuan": "198,9",
+    "hasil": "198.857",
+    "selisih": "-0.022%",
+    "toleransi": "1%",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T6",
+    "uji": "Lux rata-rata (k = 0,10)",
+    "acuan": "≈ 427,5",
+    "hasil": "427.523",
+    "selisih": "+0.005%",
+    "toleransi": "1%",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T6",
+    "uji": "Lux rata-rata terhadap 350",
+    "acuan": "Lulus",
+    "hasil": "427.52 vs 350 → Lulus",
+    "selisih": "",
+    "toleransi": "status persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T6",
+    "uji": "Lux rata-rata, k = 0",
+    "acuan": "≈ 388,7",
+    "hasil": "388.657",
+    "selisih": "-0.011%",
+    "toleransi": "1%",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T6",
+    "uji": "U0",
+    "acuan": "0,47",
+    "hasil": "0.46514",
+    "selisih": "-1.035% relatif; -0.00486 mutlak",
+    "toleransi": "1% relatif (acuan 2 desimal)",
+    "status": "LULUS",
+    "catatan": "Acuan 0,47 ditulis 2 desimal di PRD (198,9 / 427,5 = 0,4653). Hasil dibulatkan 2 desimal = 0,47, sama dengan acuan; selisih relatif mentah terhadap angka bulat itu 1,03%, yaitu artefak pembulatan acuan, bukan selisih perhitungan."
+  },
+  {
+    "id": "T6",
+    "uji": "W/m² terhadap batas 11,95",
+    "acuan": "9,56 → Lulus",
+    "hasil": "9.5625 → Lulus",
+    "selisih": "",
+    "toleransi": "± 0,01; status persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T7",
+    "uji": "Laboratorium pada SNI 6197:2020",
+    "acuan": "Tidak dapat dinilai, tanpa pindah standar",
+    "hasil": "lux: Tidak dapat dinilai; W/m²: Tidak dapat dinilai; standar tetap sni_6197_2020",
+    "selisih": "",
+    "toleransi": "status persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T7",
+    "uji": "Lampu tanpa nilai lumen",
+    "acuan": "Tidak dapat dinilai, tanpa angka tebakan",
+    "hasil": "lux: Tidak dapat dinilai; nilai lux = None",
+    "selisih": "",
+    "toleransi": "status persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T8",
+    "uji": "Simpan desain T6, buka lagi, analisis ulang (tingkat mesin + JSON)",
+    "acuan": "sama persis",
+    "hasil": "sama persis",
+    "selisih": "",
+    "toleransi": "persis",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T9",
+    "uji": "Arus (pandapower)",
+    "acuan": "3,70 A",
+    "hasil": "3.7197 A",
+    "selisih": "+0.532%",
+    "toleransi": "± 2%",
+    "status": "LULUS",
+    "catatan": ""
+  },
+  {
+    "id": "T9",
+    "uji": "Drop tegangan (%)",
+    "acuan": "≈ 0,65%",
+    "hasil": "0.6457%",
+    "selisih": "-0.664%",
+    "toleransi": "± 2%",
+    "status": "LULUS",
+    "catatan": "pandapower 3.5.6; R dan X × 6; arus satu fase = arus saluran pandapower × √3·400/230."
+  },
+  {
+    "id": "T9",
+    "uji": "Drop tegangan (V)",
+    "acuan": "≈ 1,49 V",
+    "hasil": "1.4851 V",
+    "selisih": "-0.330%",
+    "toleransi": "± 2%",
+    "status": "LULUS",
+    "catatan": ""
+  }
+]

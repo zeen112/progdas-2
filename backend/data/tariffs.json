@@ -1,0 +1,114 @@
+{
+  "period": "Triwulan IV 2026",
+  "effective_from": "2026-10-01",
+  "effective_to": "2026-12-31",
+  "source_url": "https://www.metrotvnews.com/read/NA0CzpEz-daftar-lengkap-tarif-listrik-pln-akhir-oktober-2026-per-kwh",
+  "source_note": "Metro TV, 29 Oktober 2026. Media lain memuat angka berbeda untuk B-3, I-3, I-4, dan P-2; tabel ini mengikuti Metro TV. Tarif manual selalu tersedia.",
+  "tariffs": [
+    {
+      "id": "R-1-450",
+      "label": "R-1 subsidi · 450 VA",
+      "rp_per_kwh": 415
+    },
+    {
+      "id": "R-1-900-subsidi",
+      "label": "R-1 subsidi · 900 VA",
+      "rp_per_kwh": 605
+    },
+    {
+      "id": "R-1-900",
+      "label": "R-1 nonsubsidi · 900 VA",
+      "rp_per_kwh": 1352
+    },
+    {
+      "id": "R-1-1300",
+      "label": "R-1 · 1.300 VA",
+      "rp_per_kwh": 1444.7
+    },
+    {
+      "id": "R-1-2200",
+      "label": "R-1 · 2.200 VA",
+      "rp_per_kwh": 1444.7
+    },
+    {
+      "id": "R-2",
+      "label": "R-2 · 3.500–5.500 VA",
+      "rp_per_kwh": 1699.53
+    },
+    {
+      "id": "R-3",
+      "label": "R-3 · 6.600 VA ke atas",
+      "rp_per_kwh": 1699.53
+    },
+    {
+      "id": "B-2",
+      "label": "B-2 bisnis · 6.600 VA–200 kVA",
+      "rp_per_kwh": 1444.7
+    },
+    {
+      "id": "B-3",
+      "label": "B-3 bisnis · di atas 200 kVA",
+      "rp_per_kwh": 1114.74
+    },
+    {
+      "id": "I-3",
+      "label": "I-3 industri · di atas 200 kVA",
+      "rp_per_kwh": 1114.74
+    },
+    {
+      "id": "I-4",
+      "label": "I-4 industri · 30.000 kVA ke atas",
+      "rp_per_kwh": 996.74
+    },
+    {
+      "id": "P-1",
+      "label": "P-1 pemerintah · 6.600 VA–200 kVA",
+      "rp_per_kwh": 1699.53
+    },
+    {
+      "id": "P-2",
+      "label": "P-2 pemerintah · di atas 200 kVA",
+      "rp_per_kwh": 1522.88
+    },
+    {
+      "id": "P-3",
+      "label": "P-3 penerangan jalan umum · tegangan rendah",
+      "rp_per_kwh": 1699.53
+    },
+    {
+      "id": "L",
+      "label": "L layanan khusus · semua tegangan",
+      "rp_per_kwh": 1644.52
+    },
+    {
+      "id": "S-1-450",
+      "label": "S-1 sosial · 450 VA",
+      "rp_per_kwh": 325
+    },
+    {
+      "id": "S-1-900",
+      "label": "S-1 sosial · 900 VA",
+      "rp_per_kwh": 455
+    },
+    {
+      "id": "S-1-1300",
+      "label": "S-1 sosial · 1.300 VA",
+      "rp_per_kwh": 708
+    },
+    {
+      "id": "S-1-2200",
+      "label": "S-1 sosial · 2.200 VA",
+      "rp_per_kwh": 760
+    },
+    {
+      "id": "S-1-3500",
+      "label": "S-1 sosial · 3.500 VA–200 kVA",
+      "rp_per_kwh": 900
+    },
+    {
+      "id": "S-2",
+      "label": "S-2 sosial · di atas 200 kVA",
+      "rp_per_kwh": 925
+    }
+  ]
+}

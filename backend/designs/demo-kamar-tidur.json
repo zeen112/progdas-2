@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "name": "Demo: Kamar tidur 4 x 3,5 m (SNI 03-6575-2001)",
+  "room": {
+    "polygon_m": [
+      [
+        0,
+        0
+      ],
+      [
+        4,
+        0
+      ],
+      [
+        4,
+        3.5
+      ],
+      [
+        0,
+        3.5
+      ]
+    ],
+    "ceiling_height_m": 2.8,
+    "work_plane_height_m": 0.75,
+    "type_id": "kamar_tidur"
+  },
+  "standard_id": "sni_03_6575_2001",
+  "lamps": [
+    {
+      "catalog_id": "PH-WIZ9",
+      "x_m": 0.67,
+      "y_m": 0.88,
+      "dim_level": 1.0
+    },
+    {
+      "catalog_id": "PH-WIZ9",
+      "x_m": 2.0,
+      "y_m": 0.88,
+      "dim_level": 1.0
+    },
+    {
+      "catalog_id": "PH-WIZ9",
+      "x_m": 3.33,
+      "y_m": 0.88,
+      "dim_level": 1.0
+    },
+    {
+      "catalog_id": "PH-WIZ9",
+      "x_m": 0.67,
+      "y_m": 2.62,
+      "dim_level": 1.0
+    },
+    {
+      "catalog_id": "PH-WIZ9",
+      "x_m": 2.0,
+      "y_m": 2.62,
+      "dim_level": 1.0
+    },
+    {
+      "catalog_id": "PH-WIZ9",
+      "x_m": 3.33,
+      "y_m": 2.62,
+      "dim_level": 1.0
+    }
+  ],
+  "params": {
+    "llf": 0.8,
+    "cu": 0.6,
+    "reflection_k": 0.1,
+    "grid_m": 0.25,
+    "dim_min_power_f": 0.1,
+    "default_beam_deg": 120,
+    "default_power_factor": 0.9,
+    "max_drop_percent": 5
+  },
+  "cost": {
+    "tariff_id": "R-1-1300",
+    "rp_per_kwh": 1444.7,
+    "hours_per_day": 6,
+    "days_per_month": 30
+  },
+  "circuits": [
+    {
+      "id": "S1",
+      "name": "Sirkuit 1",
+      "lamp_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "length_m": 8,
+      "cross_section_mm2": 1.5
+    }
+  ]
+}
