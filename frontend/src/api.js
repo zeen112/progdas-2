@@ -6,13 +6,15 @@ export class ApiError extends Error {
   }
 }
 
+const API_BASE = import.meta.env.VITE_API_BASE || '';
+
 async function request(path, options) {
   let res;
   try {
-    res = await fetch(path, options);
+    res = await fetch(`${API_BASE}${path}`, options);
   } catch (e) {
     if (e.name === 'AbortError') throw e;
-    throw new ApiError('Tidak bisa terhubung ke backend di 127.0.0.1:8000. Pastikan aplikasi sudah dijalankan.', 0);
+    throw new ApiError('Tidak bisa terhubung ke backend. Pastikan VITE_API_BASE sudah benar.', 0);
   }
   const text = await res.text();
   let data = null;
@@ -43,7 +45,7 @@ export const api = {
   saveDesign: (id, design) => request(`/api/designs/${encodeURIComponent(id)}`, json('PUT', design)),
   pdf: async (design) => {
     let res;
-    try { res = await fetch('/api/export/pdf', json('POST', design)); } catch { throw new ApiError('Tidak bisa terhubung ke backend.', 0); }
+    try { res = await fetch(`${API_BASE}/api/export/pdf`, json('POST', design)); } catch { throw new ApiError('Tidak bisa terhubung ke backend.', 0); }
     if (!res.ok) {
       let detail = `Ekspor PDF gagal (HTTP ${res.status}).`;
       try { detail = (await res.json()).detail || detail; } catch { /* abaikan */ }
