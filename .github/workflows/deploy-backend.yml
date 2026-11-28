@@ -1,0 +1,33 @@
+name: Deploy Backend to Render
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'run.py'
+      - 'requirements.txt'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook
+        if: ${{ secrets.RENDER_DEPLOY_HOOK != '' }}
+        run: |
+          curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
+          echo "Deploy triggered"
+
+      - name: Render Deploy Hook not configured
+        if: ${{ secrets.RENDER_DEPLOY_HOOK == '' }}
+        run: |
+          echo "⚠️ RENDER_DEPLOY_HOOK secret not set"
+          echo "1. Buat Web Service di https://dashboard.render.com"
+          echo "2. Connect repo zeen112/progdas-2"
+          echo "3. Build Command: pip install -r requirements.txt"
+          echo "4. Start Command: python start.py"
+          echo "5. Settings → Deploy Hook → copy URL"
+          echo "6. GitHub repo Settings → Secrets → Actions → New secret: RENDER_DEPLOY_HOOK"
+          exit 1
