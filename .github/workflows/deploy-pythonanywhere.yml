@@ -1,0 +1,51 @@
+name: Deploy Backend to PythonAnywhere
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'run.py'
+      - 'requirements.txt'
+      - '.github/workflows/deploy-pythonanywhere.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to PythonAnywhere
+        if: ${{ secrets.PYTHONANYWHERE_TOKEN != '' && secrets.PYTHONANYWHERE_USERNAME != '' }}
+        env:
+          PA_USERNAME: ${{ secrets.PYTHONANYWHERE_USERNAME }}
+          PA_TOKEN: ${{ secrets.PYTHONANYWHERE_TOKEN }}
+        run: |
+          # Install pythonanywhere CLI
+          pip install pythonanywhere
+          
+          # Deploy using pa_autoconfigure_django.py approach adapted for FastAPI
+          # Or use API directly
+          curl -X POST "https://www.pythonanywhere.com/api/v0/user/$PA_USERNAME/webapps/$PA_USERNAME.pythonanywhere.com/reload/" \
+            -H "Authorization: Token $PA_TOKEN"
+
+      - name: PythonAnywhere credentials not configured
+        if: ${{ secrets.PYTHONANYWHERE_TOKEN == '' || secrets.PYTHONANYWHERE_USERNAME == '' }}
+        run: |
+          echo "⚠️ PythonAnywhere credentials not set"
+          echo ""
+          echo "Setup (GRATIS, tanpa CC):"
+          echo "1. Daftar di https://www.pythonanywhere.com (pilih plan Beginner - gratis)"
+          echo "2. Dashboard → Web → Add new web app → Manual configuration → Python 3.10"
+          echo "3. Virtualenv: buat baru atau pilih existing"
+          echo "4. Source code: /home/$USER/progdas-2 (clone repo di console)"
+          echo "5. WSGI file: edit jadi:"
+          echo "   import sys"
+          echo "   sys.path.insert(0, '/home/$USER/progdas-2/backend')"
+          echo "   from app.main import create_app"
+          echo "   application = create_app()"
+          echo "6. Settings → Web → Static files: tambah /static/ → /home/$USER/progdas-2/frontend/dist"
+          echo "7. Settings → API Token → Create token"
+          echo "8. GitHub repo Settings → Secrets → Actions:"
+          echo "   - PYTHONANYWHERE_USERNAME: username pythonanywhere kamu"
+          echo "   - PYTHONANYWHERE_TOKEN: token dari step 7"
+          exit 1

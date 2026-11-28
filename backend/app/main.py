@@ -86,12 +86,17 @@ def create_app(data_dir: Path | None = None, designs_dir: Path | None = None) ->
         )
 
     app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+            CORSMiddleware,
+            allow_origins=[
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "https://zeen112.github.io",
+                "https://zeen112.github.io/progdas-2",
+            ],
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     # Serve frontend static files (built in frontend/dist)
     frontend_dist = Path(__file__).resolve().parents[3] / "frontend" / "dist"

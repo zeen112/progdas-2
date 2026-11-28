@@ -1,0 +1,44 @@
+name: Deploy Backend to Replit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'run.py'
+      - 'requirements.txt'
+      - 'replit.nix'
+      - '.replit'
+      - '.github/workflows/deploy-replit.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Replit Deploy
+        if: ${{ secrets.REPLIT_DEPLOY_TOKEN != '' }}
+        env:
+          REPLIT_TOKEN: ${{ secrets.REPLIT_DEPLOY_TOKEN }}
+        run: |
+          # Replit Deployments API
+          curl -X POST "https://api.replit.com/v0/deployments" \
+            -H "Authorization: Bearer $REPLIT_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"replId": "zeen112/progdas-2"}'
+
+      - name: Replit not configured
+        if: ${{ secrets.REPLIT_DEPLOY_TOKEN == '' }}
+        run: |
+          echo "⚠️ Replit not configured"
+          echo ""
+          echo "Setup (GRATIS, tanpa CC):"
+          echo "1. Daftar di https://replit.com"
+          echo "2. Create Repl → Import from GitHub → zeen112/progdas-2"
+          echo "3. Replit otomatis detect Python, install requirements.txt"
+          echo "4. .replit file sudah ada (run = python start.py)"
+          echo "5. Deploy → Deployments → Copy deployment URL"
+          echo "6. Account → API Tokens → Create token"
+          echo "7. GitHub repo Settings → Secrets → Actions:"
+          echo "   - REPLIT_DEPLOY_TOKEN: token dari step 6"
+          exit 1

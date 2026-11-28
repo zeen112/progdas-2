@@ -1,0 +1,5 @@
+run = "python start.py"
+
+[deployment]
+deploymentTarget = "cloud"
+run = ["python3", "start.py"]
