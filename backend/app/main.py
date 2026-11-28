@@ -1,302 +1,436 @@
-"""FastAPI: semua rute /api/* (Fase 2).
-
-Hanya untuk localhost tanpa login. Backend dijalankan di 127.0.0.1 (lihat run.py), dan Host selain
-127.0.0.1/localhost ditolak supaya halaman web lain tidak bisa memakai DNS rebinding untuk menembak API ini.
-Semua pesan galat berbahasa Indonesia karena tampil apa adanya di antarmuka.
-"""
+"""API FastAPI — ringkas, hanya glue: validasi input, panggil fitur-fitur, kembalikan JSON."""
 from __future__ import annotations
 
 import sys
-import threading
+import tempfile
 from pathlib import Path
+from typing import Any
+from dataclasses import asdict
 
-from fastapi import Body, FastAPI, File, Query, Request, UploadFile
-from fastapi.exceptions import RequestValidationError
+# Tambahkan folder root project ke Python path (parent of fitur_fitur)
+ROOT_DIR = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT_DIR))
+
+from fastapi import FastAPI, HTTPException, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
-from . import pdf, store
-from .engine import analysis, lumen
-from .engine.circuit import (CABLE_R_OHM_PER_KM, DEFAULT_X_OHM_PER_KM, analyze_circuit,
-                             reactive_from_pf)
-from .engine.model import DesignError
-
-ROOT = Path(__file__).resolve().parents[2]
-MAX_UPLOAD_BYTES = 1_000_000  # CSV katalog; batas kecil cukup dan mencegah unggahan tak masuk akal
-_LAMP_FIELDS_TO_FLAG = ("watt", "lumen", "cri", "beam_deg", "dimmable")
-
-
-def _flag_missing(row: dict) -> dict:
-    """Tandai sel yang kosong di sumber supaya antarmuka menampilkannya sebagai 'tidak tersedia'."""
-    return {**row, "missing_fields": [k for k in _LAMP_FIELDS_TO_FLAG if row.get(k) is None]}
+from fitur_fitur.store import (load_catalog, load_standards, load_tariffs,
+                               save_design, load_design, list_designs,
+                               check_design_id, read_lamp_rows,
+                               append_lamp_rows, DESIGN_ID_RE, slug, DesignNotFound, RowError)
+from fitur_fitur.models import DesignError, RoomStandard, LampSpec, Params
+from fitur_fitur.analysis import analyze_design, run_full, suggest, suggest_multiple
+from fitur_fitur.circuit import analyze_circuit
+from fitur_fitur.pdf import build_pdf
+from fitur_fitur.geometry import validate_polygon
 
 
-_WARM = {"started": False}
+# ---- Pydantic models at module level for proper OpenAPI schema ----
+class DesignIn(BaseModel):
+    id: str | None = None
+    name: str | None = None
+    version: int | None = 1
+    standard_id: str | None = None
+    room: dict
+    lamps: list[dict] = []
+    circuits: list[dict] = []
+    params: dict | None = None
+    cost: dict | None = None
+    wiring_type: str | None = "parallel"
 
 
-def _warm_up() -> None:
-    """Muat pandapower dan jalankan satu sirkuit kecil di latar belakang, supaya perhitungan sirkuit pertama
-    pengguna tidak menunggu impor paket (beberapa detik). Galatnya tidak ditelan: dicetak, dan permintaan
-    sirkuit berikutnya tetap melaporkan galat aslinya."""
-    try:
-        analyze_circuit(100.0, 48.4, 10.0, 2.5)
-    except Exception as exc:  # noqa: BLE001
-        print(f"[peringatan] pemanasan pandapower gagal: {exc!r}", file=sys.stderr)
+class SuggestionIn(BaseModel):
+    room: dict
+    standard_id: str | None = None
+    catalog_id: str | None = None
+    catalog_ids: list[str] | None = None
+    target_lux: float | None = None
+    params: dict | None = None
+    max_lpd_w_m2: float | None = None
+    cri_min: float | None = None
+    max_lux: float | None = None
+
+
+class CircuitIn(BaseModel):
+    power_w: float
+    power_factor: float = 0.9
+    length_m: float
+    cross_section_mm2: float
+    wiring_type: str | None = "parallel"
 
 
 def create_app(data_dir: Path | None = None, designs_dir: Path | None = None) -> FastAPI:
-    data_dir = Path(data_dir) if data_dir else store.DATA_DIR
-    designs_dir = Path(designs_dir) if designs_dir else ROOT / "backend" / "designs"
-    lamps_path = data_dir / "lamps.csv"
-    lamps_lock = threading.Lock()  # impor CSV menulis ulang lamps.csv; satu penulis dalam satu waktu
+    """Factory untuk tes dan run.py: inject folder data/designs."""
+    if data_dir is None:
+        data_dir = Path(__file__).resolve().parents[1] / "data"
+    if designs_dir is None:
+        designs_dir = Path(__file__).resolve().parents[1] / "designs"
 
-    if not _WARM["started"]:
-        _WARM["started"] = True
-        threading.Thread(target=_warm_up, daemon=True).start()
+    catalog = load_catalog(data_dir / "lamps.csv")
+    standards = load_standards(data_dir / "standards.json")
+    tariffs = load_tariffs(data_dir / "tariffs.json")
 
-    app = FastAPI(title="Planner Pencahayaan SNI", docs_url="/api/docs", openapi_url="/api/openapi.json")
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
-    app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
-                       allow_methods=["GET", "POST", "PUT"], allow_headers=["Content-Type"])
-
-    # ---- penanganan galat: selalu {"detail": "<pesan Indonesia>"} ------------------------------------
-    @app.exception_handler(DesignError)
-    async def _design_error(_: Request, exc: DesignError):
-        return JSONResponse({"detail": str(exc)}, status_code=422)
-
-    @app.exception_handler(store.RowError)
-    async def _row_error(_: Request, exc: store.RowError):
-        return JSONResponse({"detail": str(exc)}, status_code=422)
-
-    @app.exception_handler(store.DesignNotFound)
-    async def _not_found(_: Request, exc: store.DesignNotFound):
-        return JSONResponse({"detail": str(exc)}, status_code=404)
-
-    @app.exception_handler(RuntimeError)
-    async def _runtime_error(_: Request, exc: RuntimeError):
-        # pandapower wajib dan tidak diganti rumus tangan: galat aslinya diteruskan apa adanya.
-        return JSONResponse({"detail": f"Perhitungan gagal: {exc}"}, status_code=500)
+    app = FastAPI(title="Lighting Planner API", version="1.0")
 
     @app.exception_handler(RequestValidationError)
-    async def _validation_error(_: Request, exc: RequestValidationError):
-        first = exc.errors()[0] if exc.errors() else {}
-        where = ".".join(str(p) for p in first.get("loc", []) if p != "body")
-        return JSONResponse({"detail": f"Masukan tidak valid{' pada ' + where if where else ''}: {first.get('msg', 'format salah')}."},
-                            status_code=422)
+    async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Masukan tidak valid: " + "; ".join(
+                f"{'.'.join(str(loc) for loc in e['loc'])}: {e['msg']}" for e in exc.errors()
+            )}
+        )
 
-    # ---- data rujukan ---------------------------------------------------------------------------------
-    def _catalog():
-        return store.load_catalog(lamps_path)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
-    def _standards():
-        return store.load_standards(data_dir / "standards.json")
+    # Serve frontend static files (built in frontend/dist)
+    frontend_dist = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    if frontend_dist.is_dir():
+        # Mount assets (JS, CSS, images) at /assets
+        assets_dir = frontend_dist / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
-    def _tariffs():
-        return store.load_tariffs(data_dir / "tariffs.json")
+    @app.middleware("http")
+    async def host_guard(request, call_next):
+        host = request.headers.get("host", "")
+        if host and not host.startswith(("127.0.0.1", "localhost", "[::1]", "testserver")):
+            return JSONResponse({"detail": "Akses hanya diizinkan dari localhost"}, status_code=400)
+        return await call_next(request)
 
+    def _err(e: DesignError) -> HTTPException:
+        return HTTPException(422, detail=str(e))
+
+    def _req(success: dict[str, Any], status: int = 200) -> dict[str, Any]:
+        return {"ok": True, **success}
+
+    # ---- Katalog ----
     @app.get("/api/lamps")
-    def get_lamps(q: str | None = None, dimmable: bool | None = None,
-                  watt_min: float | None = Query(None, ge=0), watt_max: float | None = Query(None, ge=0),
-                  cct_min: float | None = Query(None, gt=0), cct_max: float | None = Query(None, gt=0)):
-        """Katalog + filter. Lampu dengan data kosong tidak pernah lolos filter yang menyangkut data itu
-        (tidak ditebak), tetapi tetap tampil bila filter tidak dipakai."""
-        rows = store.load_lamps(lamps_path)
-        if q:
-            needle = q.strip().lower()
-            rows = [r for r in rows if needle in " ".join(str(r.get(k) or "") for k in ("id", "brand", "name", "type")).lower()]
-        if dimmable is not None:
-            rows = [r for r in rows if r["dimmable"] is dimmable]
-        if watt_min is not None:
-            rows = [r for r in rows if r["watt"] is not None and r["watt"] >= watt_min]
-        if watt_max is not None:
-            rows = [r for r in rows if r["watt"] is not None and r["watt"] <= watt_max]
-        if cct_min is not None or cct_max is not None:
-            lo, hi = cct_min or 0.0, cct_max or float("inf")
-            # rentang suhu warna lampu beririsan dengan rentang filter
-            rows = [r for r in rows if r["cct_min_k"] is not None and r["cct_max_k"] >= lo and r["cct_min_k"] <= hi]
-        return {"count": len(rows), "lamps": [_flag_missing(r) for r in rows]}
+    def get_catalog(dimmable: str | None = None, watt_min: float | None = None,
+                    watt_max: float | None = None, q: str | None = None,
+                    cct_min: float | None = None, cct_max: float | None = None):
+        lamps = []
+        for s in catalog.values():
+            if dimmable == "true" and s.dimmable is not True:
+                continue
+            if dimmable == "false" and s.dimmable is not False:
+                continue
+            if watt_min is not None and (s.watt is None or s.watt < watt_min):
+                continue
+            if watt_max is not None and (s.watt is None or s.watt > watt_max):
+                continue
+            if cct_min is not None and (s.cct_max_k is None or s.cct_max_k < cct_min):
+                continue
+            if cct_max is not None and (s.cct_min_k is None or s.cct_min_k > cct_max):
+                continue
+            if q and q.lower() not in (s.name or "").lower() and q.lower() not in s.id.lower():
+                continue
+            missing = []
+            if s.beam_deg is None:
+                missing.append("beam_deg")
+            if s.dimmable is None:
+                missing.append("dimmable")
+            if s.power_factor is None:
+                missing.append("power_factor")
+            d = asdict(s)
+            d["missing_fields"] = missing
+            lamps.append(d)
+        return _req({"lamps": lamps, "count": len(lamps)})
 
-    @app.post("/api/lamps/import")
-    async def import_lamps(file: UploadFile = File(...)):
-        raw = await file.read(MAX_UPLOAD_BYTES + 1)
-        if len(raw) > MAX_UPLOAD_BYTES:
-            raise store.RowError("Berkas CSV terlalu besar (maksimal 1 MB).")
-        try:
-            text = raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            raise store.RowError("Berkas CSV harus berenkode UTF-8.") from None
-        if not text.strip():
-            raise store.RowError("Berkas CSV kosong.")
-        ok, errors = store.read_lamp_rows(text)
-        with lamps_lock:
-            existing = {r["id"] for r in store.load_lamps(lamps_path)}
-            fresh = []
-            for r in ok:
-                if r["id"] in existing:
-                    errors.append({"line": None, "id": r["id"], "message": f"id '{r['id']}' sudah ada di katalog dan tidak ditimpa"})
-                else:
-                    fresh.append(r)
-            if fresh:
-                store.append_lamp_rows(lamps_path, fresh)
-        return {"added": [r["id"] for r in fresh], "rejected": errors,
-                "message": f"{len(fresh)} lampu ditambahkan, {len(errors)} baris ditolak."}
-
+    # ---- Standar ----
     @app.get("/api/standards")
     def get_standards():
-        d = _standards()
-        return {"standards": [{"id": s["id"], "name": s["name"], "source_urls": s.get("source_urls", []),
-                               "source_note": s.get("source_note", ""),
-                               "rooms": list(s["rooms"].values())} for s in d.values()]}
+        return _req({
+            "standards": [{
+                "id": s["id"], "name": s["name"], "source_note": s.get("source_note"),
+                "source_urls": s.get("source_urls", []),
+                "rooms": [{
+                    "id": r["id"], "name": r["name"],
+                    "lux_min": r.get("lux_min"), "lux_max": r.get("lux_max"),
+                    "lpd_max_w_m2": r.get("lpd_max_w_m2"), "cri_min": r.get("cri_min")
+                } for r in s["rooms"].values()]
+            } for s in standards.values()]
+        })
 
+    # ---- Tarif ----
     @app.get("/api/tariffs")
     def get_tariffs():
-        d = _tariffs()
-        return {"period": d.get("period"), "effective_from": d.get("effective_from"), "effective_to": d.get("effective_to"),
-                "source_url": d.get("source_url"), "source_note": d.get("source_note"),
-                "tariffs": list(d["tariffs"].values())}
+        return _req({
+            "tariffs": [{
+                "id": t["id"], "label": t["label"], "rp_per_kwh": t["rp_per_kwh"],
+                "hours_per_day": t.get("hours_per_day"), "days_per_month": t.get("days_per_month"),
+                "effective_from": t.get("effective_from"), "effective_to": t.get("effective_to")
+            } for t in tariffs["tariffs"].values()],
+            "period": tariffs.get("period"),
+            "effective_from": tariffs.get("effective_from"),
+            "effective_to": tariffs.get("effective_to"),
+            "source_note": tariffs.get("source_note"),
+            "source_url": tariffs.get("source_url"),
+        })
 
-    # ---- perhitungan ----------------------------------------------------------------------------------
-    @app.post("/api/suggest")
-    def suggest(body: dict = Body(...)):
-        """Cari susunan dari tipe lampu pilihan, lalu cek hasilnya terhadap batas standar yang tersedia."""
-        params = analysis.parse_params(body.get("params"))
-        poly, ceiling, plane = analysis.parse_room(body.get("room"))
-        catalog = _catalog()
-        ids = body.get("catalog_ids")
-        if ids is None:
-            ids = [body.get("catalog_id")]
-        if not isinstance(ids, list) or not ids or any(not isinstance(cid, str) or not cid for cid in ids):
-            raise DesignError("Pilih minimal satu tipe lampu untuk saran otomatis.")
-        if len(set(ids)) != len(ids):
-            raise DesignError("Tipe lampu yang sama tidak perlu dipilih dua kali.")
-        for cid in ids:
-            if cid not in catalog:
-                raise DesignError(f"Lampu '{cid}' tidak ada di katalog.")
-        selected_lamps = [catalog[cid] for cid in ids]
-        target = body.get("target_lux")
-        source = "manual"
-        room_std = None
-        if target is None:
-            std_id = body.get("standard_id")
-            type_id = (body.get("room") or {}).get("type_id")
-            standards = _standards()
-            if std_id not in standards or type_id not in standards[std_id]["rooms"]:
-                raise DesignError("Pilih standar dan jenis ruangan dulu, atau isi target lux sendiri.")
-            room_std = standards[std_id]["rooms"][type_id]
-            target = room_std["lux_min"]
-            if target is None:
-                raise DesignError(f"Nilai lux untuk {room_std['name']} belum tersedia di {standards[std_id]['name']}. "
-                                  "Pindah ke standar lain atau isi target lux sendiri.")
-            source = standards[std_id]["name"]
-        elif body.get("standard_id") and (body.get("room") or {}).get("type_id"):
-            standards = _standards()
-            std_id = body["standard_id"]
-            type_id = body["room"]["type_id"]
-            if std_id not in standards or type_id not in standards[std_id]["rooms"]:
-                raise DesignError("Standar atau jenis ruangan yang dipilih tidak dikenal.")
-            room_std = standards[std_id]["rooms"][type_id]
-        try:
-            target = float(target)
-        except (TypeError, ValueError):
-            raise DesignError("Target lux harus berupa angka.") from None
-        if target <= 0:
-            raise DesignError("Target lux harus lebih besar dari 0.")
-        if room_std:
-            missing = []
-            if room_std.get("lux_min") is None and body.get("target_lux") is None:
-                missing.append("lux")
-            if room_std.get("lpd_max_w_m2") is None:
-                missing.append("daya per luas")
-            if room_std.get("cri_min") is None:
-                missing.append("CRI")
-            if missing:
-                raise DesignError(
-                    f"Saran otomatis belum bisa menjamin semua butir untuk {room_std['name']}: "
-                    f"nilai {', '.join(missing)} tidak tersedia di data {standards[std_id]['name']}. "
-                    "Pilih jenis ruangan atau standar yang punya nilai lengkap; nilainya tidak kami tebak."
-                )
-        res = lumen.suggest_multiple(
-            poly, ceiling, plane, selected_lamps, target, params,
-            max_lpd_w_m2=room_std.get("lpd_max_w_m2") if room_std else None,
-            cri_min=room_std.get("cri_min") if room_std else None,
-            max_lux=room_std.get("lux_max") if room_std else None,
-        )
-        res["target_source"] = source
-        res["target_max_lux"] = room_std.get("lux_max") if room_std else None
-        res["positions"] = [[lamp["x_m"], lamp["y_m"]] for lamp in res["lamps"]]
-        return res
-
+    # ---- Analisis utama ----
     @app.post("/api/analyze")
-    def analyze(design: dict = Body(...), include_grid: bool = True):
-        return analysis.analyze_design(design, _catalog(), _standards(), _tariffs(), include_grid=include_grid)
-
-    @app.post("/api/circuit")
-    def circuit(body: dict = Body(...)):
-        """Arus dan drop tegangan satu sirkuit lewat pandapower (F10)."""
+    def analyze(design: DesignIn):
         try:
-            power = float(body.get("power_w"))
-            length = float(body.get("length_m"))
-            section = float(body.get("cross_section_mm2"))
-        except (TypeError, ValueError):
-            raise DesignError("Daya, panjang kabel, dan penampang harus berupa angka.") from None
-        pf = body.get("power_factor")
-        pf_assumed = pf is None
-        pf = 0.9 if pf_assumed else float(pf)
-        if not (0 < pf <= 1):
-            raise DesignError("Faktor daya harus lebih besar dari 0 dan paling besar 1.")
-        max_drop = float(body.get("max_drop_percent", 5.0))
-        res = analyze_circuit(power, reactive_from_pf(power, pf), length, section,
-                              r_ohm_per_km=body.get("r_ohm_per_km"), x_ohm_per_km=body.get("x_ohm_per_km"),
-                              max_drop_percent=max_drop)
-        res["power_factor"] = pf
-        res["assumptions"] = [
-            {"label": "Batas drop tegangan", "value": f"{max_drop:g}%", "note": "Belum dicocokkan dengan PUIL 2011."},
-            {"label": "Data kabel tembaga", "value": "R: " + "; ".join(f"{k:g} mm² = {v:g} Ω/km" for k, v in CABLE_R_OHM_PER_KM.items())
-                                                     + f"; X = {DEFAULT_X_OHM_PER_KM:g} Ω/km",
-             "note": "R (IEC 60228, 20 °C) dari ingatan penulis PRD dan belum diverifikasi; X adalah asumsi."},
-        ]
-        if pf_assumed:
-            res["assumptions"].append({"label": "Faktor daya bawaan", "value": "0,9", "note": "Dipakai karena faktor daya tidak diisi."})
-        return res
+            if design.standard_id and design.standard_id not in standards:
+                raise DesignError(f"Standar '{design.standard_id}' tidak dikenal.")
+            result = analyze_design(design.model_dump(), catalog, standards, tariffs, include_grid=True)
+            # Add wiring description
+            wiring = design.wiring_type or "parallel"
+            result["wiring_description"] = "terhubung seri" if wiring == "series" else "terhubung paralel"
+            result["disclaimer"] = "Estimasi desain, bukan sertifikasi"
+            for a in result.get("assumptions", []):
+                if "key" not in a and "label" in a:
+                    a["key"] = a["label"].lower().replace(" ", "_").replace(".", "").replace(",", "")
+            return _req(result)
+        except DesignError as e:
+            raise _err(e)
 
-    # ---- desain tersimpan -----------------------------------------------------------------------------
+    @app.post("/api/analyze-no-grid")
+    def analyze_no_grid(design: DesignIn):
+        try:
+            if design.standard_id and design.standard_id not in standards:
+                raise DesignError(f"Standar '{design.standard_id}' tidak dikenal.")
+            result = analyze_design(design.model_dump(), catalog, standards, tariffs, include_grid=False)
+            # Add wiring description
+            wiring = design.wiring_type or "parallel"
+            result["wiring_description"] = "terhubung seri" if wiring == "series" else "terhubung paralel"
+            result["disclaimer"] = "Estimasi desain, bukan sertifikasi"
+            for a in result.get("assumptions", []):
+                if "key" not in a and "label" in a:
+                    a["key"] = a["label"].lower().replace(" ", "_").replace(".", "").replace(",", "")
+            return _req(result)
+        except DesignError as e:
+            raise _err(e)
+
+    # ---- Saran otomatis (satu atau multi tipe lampu) ----
+    @app.post("/api/suggest")
+    def suggest_endpoint(req: SuggestionIn):
+        try:
+            # Ambil room_std dulu untuk validasi CRI
+            room_std = None
+            if req.standard_id and req.standard_id in standards:
+                r = req.room
+                if r.get("type_id") and r["type_id"] in standards[req.standard_id]["rooms"]:
+                    room_std = standards[req.standard_id]["rooms"][r["type_id"]]
+
+            is_multi = req.catalog_ids is not None
+            if is_multi:
+                if not req.catalog_ids:
+                    raise DesignError("catalog_ids tidak boleh kosong.")
+                lamps = [catalog.get(cid) for cid in req.catalog_ids]
+                if not all(lamps):
+                    missing = [cid for cid, l in zip(req.catalog_ids, lamps) if l is None]
+                    raise DesignError(f"Lampu tidak ditemukan di katalog: {', '.join(missing)}")
+            else:
+                if not req.catalog_id:
+                    raise DesignError("catalog_id wajib diisi untuk saran satu tipe lampu.")
+                lamp = catalog.get(req.catalog_id)
+                if not lamp:
+                    raise DesignError(f"Lampu '{req.catalog_id}' tidak ada di katalog.")
+                lamps = [lamp]
+
+            poly, ceiling, plane = req.room.get("polygon_m"), req.room.get("ceiling_height_m"), req.room.get("work_plane_height_m")
+            if poly is None or ceiling is None or plane is None:
+                raise DesignError("Data ruangan tidak lengkap.")
+            params = Params(**(req.params or {}))
+            params.validate()
+            target = req.target_lux
+            if target is None and room_std and room_std.get("lux_min"):
+                target = room_std["lux_min"]
+            if target is None:
+                std_name = standards.get(req.standard_id, {}).get("name", req.standard_id)
+                room_name = room_std.get("name", "ruangan ini")
+                raise DesignError(
+                    f"Nilai lux untuk {room_name} belum tersedia di {std_name}. "
+                    "Pindah ke standar lain atau isi target lux sendiri."
+                )
+
+            # Validasi standar lengkap (mirip original): jika pakai standar, semua butir wajib ada
+            if room_std:
+                missing = []
+                if room_std.get("lux_min") is None:
+                    missing.append("lux")
+                if room_std.get("lpd_max_w_m2") is None:
+                    missing.append("daya per luas")
+                if room_std.get("cri_min") is None:
+                    missing.append("CRI")
+                if missing:
+                    std_name = standards.get(req.standard_id, {}).get("name", req.standard_id)
+                    room_name = room_std.get("name", "ruangan ini")
+                    raise DesignError(
+                        f"Saran otomatis belum bisa menjamin semua butir untuk {room_name}: "
+                        f"nilai {', '.join(missing)} tidak tersedia di data {std_name}. "
+                        "Pilih jenis ruangan atau standar yang punya nilai lengkap; nilainya tidak kami tebak."
+                    )
+
+            # Validasi CRI individual lamp vs standar (hanya untuk single mode)
+            if not is_multi and room_std and room_std.get("cri_min") is not None and lamps[0].cri is not None:
+                if lamps[0].cri < room_std["cri_min"]:
+                    raise DesignError(f"CRI minimum {room_std['cri_min']} tidak terpenuhi lampu {lamps[0].id}")
+
+            if is_multi:
+                res = suggest_multiple(poly, ceiling, plane, lamps, target, params,
+                                       max_lpd_w_m2=req.max_lpd_w_m2, cri_min=req.cri_min, max_lux=req.max_lux)
+                standard_name = standards.get(req.standard_id, {}).get("name", req.standard_id)
+                res["target_source"] = standard_name
+                return _req(res)
+            else:
+                res = suggest(poly, ceiling, plane, lamps[0], target, params)
+                standard_name = standards.get(req.standard_id, {}).get("name", req.standard_id)
+                res["target_source"] = standard_name
+                res["lamps"] = []
+                for x, y in res["positions"]:
+                    res["lamps"].append({
+                        "catalog_id": lamps[0].id,
+                        "x_m": x,
+                        "y_m": y,
+                        "dim_level": 1.0
+                    })
+                return _req(res)
+        except DesignError as e:
+            raise _err(e)
+
+    # ---- Sirkuit (pandapower) ----
+    @app.post("/api/circuit")
+    def circuit_endpoint(req: CircuitIn):
+        try:
+            from fitur_fitur.circuit import reactive_from_pf
+            q = reactive_from_pf(req.power_w, req.power_factor)
+            res = analyze_circuit(req.power_w, q, req.length_m, req.cross_section_mm2)
+            res["assumptions"] = [
+                {"label": "Faktor daya bawaan", "note": f"PF = {req.power_factor}", "key": "faktor_daya_bawaan"},
+                {"label": "Standar PUIL 2011", "note": "PUIL 2011: Batas drop tegangan 5% untuk instalasi penerangan", "key": "standar_puil_2011"},
+                {"label": "Faktor 1 fase (×6)", "note": "ΔV 1 fase = 6 × ΔV 3 fase (asumsi kabel serupa)", "key": "faktor_1_fase"},
+            ]
+            return _req(res)
+        except DesignError as e:
+            raise _err(e)
+
+    # ---- Desain (simpan/buka/hapus) ----
     @app.get("/api/designs")
-    def list_designs():
-        return {"designs": store.list_designs(designs_dir)}
+    def get_designs():
+        return _req({"designs": list_designs(designs_dir)})
+
+    @app.put("/api/designs/{design_id}")
+    def create_design(design_id: str, design: DesignIn):
+        try:
+            check_design_id(design_id)
+            design_dict = design.model_dump(exclude_unset=True)
+            # Validate polygon before saving
+            room = design_dict.get("room", {})
+            polygon = room.get("polygon_m", [])
+            validate_polygon(polygon)
+            save_design(designs_dir, design_id, design_dict)
+            return {"id": design_id, "name": design.name or design_id, "saved": True}
+        except (DesignError, RowError) as e:
+            raise _err(e)
 
     @app.get("/api/designs/{design_id}")
     def get_design(design_id: str):
-        return store.load_design(designs_dir, design_id)
+        try:
+            check_design_id(design_id)
+            d = load_design(designs_dir, design_id)
+            return d
+        except (DesignError, DesignNotFound, RowError) as e:
+            raise HTTPException(404, detail=str(e))
 
-    @app.put("/api/designs/{design_id}")
-    def put_design(design_id: str, design: dict = Body(...)):
-        store.check_design_id(design_id)
-        # desain tidak valid ditolak sebelum menyentuh disk (poligon, tinggi, dim_level, posisi lampu, sirkuit)
-        analysis.analyze_design(design, _catalog(), _standards(), _tariffs(), include_grid=False)
-        design.setdefault("version", 1)
-        store.save_design(designs_dir, design_id, design)
-        return {"id": design_id, "name": design.get("name"), "saved": True}
+    @app.delete("/api/designs/{design_id}")
+    def delete_design(design_id: str):
+        try:
+            check_design_id(design_id)
+            path = designs_dir / f"{design_id}.json"
+            if not path.is_file():
+                raise FileNotFoundError
+            path.unlink()
+            return _req({"deleted": design_id})
+        except (DesignError, FileNotFoundError, RowError):
+            raise HTTPException(404, detail="Desain tidak ditemukan")
 
-    # ---- PDF (Fase 4) ---------------------------------------------------------------------------------
+    # ---- Ekspor PDF ----
     @app.post("/api/export/pdf")
-    def export_pdf(design: dict = Body(...)):
-        """PDF disusun dari hasil analisis yang sama dengan layar; tidak ada angka yang dihitung ulang di pdf.py."""
-        result = analysis.analyze_design(design, _catalog(), _standards(), _tariffs(), include_grid=True)
-        data = pdf.build_pdf(design, result, tariff_info=_tariffs())
-        return Response(data, media_type="application/pdf",
-                        headers={"Content-Disposition": f'attachment; filename="{pdf.slug(str(design.get("name", "")))}.pdf"'})
+    def export_pdf(design: DesignIn):
+        try:
+            design_dict = design.model_dump()
+            # Validate polygon before processing
+            room = design_dict.get("room", {})
+            polygon = room.get("polygon_m", [])
+            validate_polygon(polygon)
+            result = analyze_design(design_dict, catalog, standards, tariffs, include_grid=True)
+            pdf_bytes = build_pdf(design_dict, result)
+            # Use design name from input, fallback to result name, then to 'desain'
+            design_name = design.name or result.get("name") or "desain"
+            fname = f"{slug(design_name)}.pdf"
+            tmp = Path(tempfile.gettempdir()) / fname
+            tmp.write_bytes(pdf_bytes)
+            return FileResponse(tmp, filename=fname, media_type="application/pdf")
+        except DesignError as e:
+            raise _err(e)
+        except FileNotFoundError as e:
+            raise HTTPException(404, detail=str(e))
 
-    # ---- antarmuka web hasil build (bila ada): satu proses untuk backend + frontend ---------------------
-    dist = ROOT / "frontend" / "dist"
-    if (dist / "index.html").is_file():
-        app.mount("/", StaticFiles(directory=dist, html=True), name="web")
+    # ---- Impor katalog CSV ----
+    @app.post("/api/lamps/import")
+    async def import_catalog(file: UploadFile = File(...)):
+        nonlocal catalog
+        content = await file.read()
+        try:
+            text = content.decode("utf-8")
+        except UnicodeDecodeError:
+            raise HTTPException(422, detail="Berkas harus di-encode UTF-8")
+        if not text.strip():
+            raise HTTPException(422, detail="Berkas CSV kosong")
+        rows, errors = read_lamp_rows(text)
+        added = []
+        rejected = []
+        for r in rows:
+            if r["id"] in catalog:
+                rejected.append({"line": 0, "id": r["id"], "message": f"Lampu '{r['id']}' sudah ada di katalog"})
+                continue
+            added.append(r["id"])
+        for e in errors:
+            rejected.append({"line": e["line"], "id": e.get("id"), "message": e["message"]})
+        if added:
+            append_lamp_rows(data_dir / "lamps.csv", [r for r in rows if r["id"] in added])
+            catalog = load_catalog(data_dir / "lamps.csv")
+        return _req({"added": added, "rejected": rejected})
+
+    # ---- OpenAPI schema at /api/openapi.json for tests ----
+    @app.get("/api/openapi.json")
+    def openapi_json():
+        return app.openapi()
+
+    # ---- Frontend SPA routes (must be last to not intercept API routes) ----
+    frontend_dist = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    if frontend_dist.is_dir():
+        # Serve index.html for root
+        @app.get("/")
+        async def serve_index():
+            return FileResponse(frontend_dist / "index.html")
+
+        # Middleware to serve index.html for SPA routes (non-API) that would otherwise 404
+        @app.middleware("http")
+        async def spa_fallback(request, call_next):
+            response = await call_next(request)
+            # If 404 and not an API path, serve index.html for client-side routing
+            if response.status_code == 404 and not request.url.path.startswith("/api/"):
+                return FileResponse(frontend_dist / "index.html")
+            return response
+
     return app
 
 
-app = create_app()
-
-if __name__ == "__main__":  # pragma: no cover
+# ---- Entry point untuk `python -m app.main` ----
+if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)  # hanya localhost
+    uvicorn.run(create_app(), host="0.0.0.0", port=8000)

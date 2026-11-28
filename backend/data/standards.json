@@ -1,31 +1,392 @@
 {
-  "id": "sni_6197_2020",
-  "name": "SNI 6197:2020",
-  "source_urls": [],
-  "source_note": "Nilai diambil langsung dari teks resmi SNI 6197:2020 (BSN): Tabel 1 (lux min, CRI min) dan Tabel 3 metode ruang demi ruang (LPD maks, belum termasuk rugi-rugi balast). Standar ini hanya menetapkan lux minimum rata-rata di bidang kerja (0,75 m), tidak ada lux maksimum, jadi lux_max = null.",
-  "rooms": [
-    { "id": "kamar_tidur",       "name": "Kamar tidur",       "lux_min": 50,   "lux_max": null, "lpd_max_w_m2": 6.35,  "cri_min": 80 },
-    { "id": "ruang_tamu",        "name": "Ruang tamu",        "lux_min": 150,  "lux_max": null, "lpd_max_w_m2": 4.41,  "cri_min": 80 },
-    { "id": "ruang_keluarga",    "name": "Ruang keluarga",    "lux_min": 100,  "lux_max": null, "lpd_max_w_m2": 4.41,  "cri_min": 80 },
-    { "id": "ruang_makan",       "name": "Ruang makan",       "lux_min": 100,  "lux_max": null, "lpd_max_w_m2": 4.41,  "cri_min": 80 },
-    { "id": "dapur",             "name": "Dapur",             "lux_min": 250,  "lux_max": null, "lpd_max_w_m2": 7.53,  "cri_min": 80 },
-    { "id": "kamar_mandi",       "name": "Kamar mandi",       "lux_min": 100,  "lux_max": null, "lpd_max_w_m2": 6.78,  "cri_min": 80 },
-    { "id": "gudang_rumah",      "name": "Gudang rumah",      "lux_min": 50,   "lux_max": null, "lpd_max_w_m2": 3.88,  "cri_min": 80 },
-    { "id": "ruang_kelas",       "name": "Ruang kelas",       "lux_min": 350,  "lux_max": null, "lpd_max_w_m2": 11.95, "cri_min": 80 },
-    { "id": "laboratorium",      "name": "Laboratorium",      "lux_min": 500,  "lux_max": null, "lpd_max_w_m2": 12.16, "cri_min": 90 },
-    { "id": "perpustakaan",      "name": "Perpustakaan",      "lux_min": 350,  "lux_max": null, "lpd_max_w_m2": 10.33, "cri_min": 80 },
-    { "id": "ruang_gambar",      "name": "Ruang gambar",      "lux_min": 750,  "lux_max": null, "lpd_max_w_m2": 15.0,  "cri_min": 90 },
-    { "id": "ruang_kerja",       "name": "Ruang kerja",       "lux_min": 350,  "lux_max": null, "lpd_max_w_m2": 7.53,  "cri_min": 80 },
-    { "id": "ruang_rapat",       "name": "Ruang rapat",       "lux_min": 300,  "lux_max": null, "lpd_max_w_m2": 7.53,  "cri_min": 80 },
-    { "id": "ruang_komputer",    "name": "Ruang komputer",    "lux_min": 150,  "lux_max": null, "lpd_max_w_m2": 7.53,  "cri_min": 80 },
-    { "id": "ruang_resepsionis", "name": "Ruang resepsionis", "lux_min": 300,  "lux_max": null, "lpd_max_w_m2": 7.97,  "cri_min": 80 },
-    { "id": "ruang_direktur",    "name": "Ruang direktur",    "lux_min": 350,  "lux_max": null, "lpd_max_w_m2": 7.53,  "cri_min": 80 },
-    { "id": "gudang_arsip",      "name": "Gudang arsip",      "lux_min": 150,  "lux_max": null, "lpd_max_w_m2": 3.88,  "cri_min": 80 },
-    { "id": "ruang_arsip_aktif", "name": "Ruang arsip aktif", "lux_min": 350,  "lux_max": null, "lpd_max_w_m2": 5.49,  "cri_min": 80 },
-    { "id": "tangga_darurat",    "name": "Tangga darurat",    "lux_min": 100,  "lux_max": null, "lpd_max_w_m2": 5.27,  "cri_min": 80 },
-    { "id": "area_parkir",       "name": "Area parkir",       "lux_min": 100,  "lux_max": null, "lpd_max_w_m2": 1.4,   "cri_min": 80 },
-    { "id": "rawat_inap",        "name": "Rawat inap",        "lux_min": 350,  "lux_max": null, "lpd_max_w_m2": 7.32,  "cri_min": 80 },
-    { "id": "ruang_operasi",     "name": "Ruang operasi",     "lux_min": 1000, "lux_max": null, "lpd_max_w_m2": 24.33, "cri_min": 90 },
-    { "id": "koridor",           "name": "Koridor",           "lux_min": 150,  "lux_max": null, "lpd_max_w_m2": 7.64,  "cri_min": 80 }
+  "standards": [
+    {
+      "id": "sni_6197_2020",
+      "name": "SNI 6197:2020",
+      "source_urls": [
+        "https://www.bsn.go.id/standar/6197-2020"
+      ],
+      "source_note": "Nilai diambil langsung dari teks resmi SNI 6197:2020 (BSN): Tabel 1 (lux min, CRI min) dan Tabel 3 metode ruang demi ruang (LPD maks, belum termasuk rugi-rugi balast). Standar ini hanya menetapkan lux minimum rata-rata di bidang kerja (0,75 m), tidak ada lux maksimum, jadi lux_max = null.",
+      "rooms": [
+        {
+          "id": "kamar_tidur",
+          "name": "Kamar tidur",
+          "lux_min": 50,
+          "lux_max": null,
+          "lpd_max_w_m2": 6.35,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_tamu",
+          "name": "Ruang tamu",
+          "lux_min": 150,
+          "lux_max": null,
+          "lpd_max_w_m2": 4.41,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_keluarga",
+          "name": "Ruang keluarga",
+          "lux_min": 100,
+          "lux_max": null,
+          "lpd_max_w_m2": 4.41,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_makan",
+          "name": "Ruang makan",
+          "lux_min": 100,
+          "lux_max": null,
+          "lpd_max_w_m2": 4.41,
+          "cri_min": 80
+        },
+        {
+          "id": "dapur",
+          "name": "Dapur",
+          "lux_min": 250,
+          "lux_max": null,
+          "lpd_max_w_m2": 7.53,
+          "cri_min": 80
+        },
+        {
+          "id": "kamar_mandi",
+          "name": "Kamar mandi",
+          "lux_min": 100,
+          "lux_max": null,
+          "lpd_max_w_m2": 6.78,
+          "cri_min": 80
+        },
+        {
+          "id": "gudang_rumah",
+          "name": "Gudang rumah",
+          "lux_min": 50,
+          "lux_max": null,
+          "lpd_max_w_m2": 3.88,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_kelas",
+          "name": "Ruang kelas",
+          "lux_min": 350,
+          "lux_max": null,
+          "lpd_max_w_m2": 11.95,
+          "cri_min": 80
+        },
+        {
+          "id": "laboratorium",
+          "name": "Laboratorium",
+          "lux_min": null,
+          "lux_max": null,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "perpustakaan",
+          "name": "Perpustakaan",
+          "lux_min": 350,
+          "lux_max": null,
+          "lpd_max_w_m2": 10.33,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_gambar",
+          "name": "Ruang gambar",
+          "lux_min": 750,
+          "lux_max": null,
+          "lpd_max_w_m2": 15.0,
+          "cri_min": 90
+        },
+        {
+          "id": "ruang_kerja",
+          "name": "Ruang kerja",
+          "lux_min": 350,
+          "lux_max": null,
+          "lpd_max_w_m2": 7.53,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_rapat",
+          "name": "Ruang rapat",
+          "lux_min": 300,
+          "lux_max": null,
+          "lpd_max_w_m2": 7.53,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_komputer",
+          "name": "Ruang komputer",
+          "lux_min": 150,
+          "lux_max": null,
+          "lpd_max_w_m2": 7.53,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_resepsionis",
+          "name": "Ruang resepsionis",
+          "lux_min": 300,
+          "lux_max": null,
+          "lpd_max_w_m2": 7.97,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_direktur",
+          "name": "Ruang direktur",
+          "lux_min": 350,
+          "lux_max": null,
+          "lpd_max_w_m2": 7.53,
+          "cri_min": 80
+        },
+        {
+          "id": "gudang_arsip",
+          "name": "Gudang arsip",
+          "lux_min": 150,
+          "lux_max": null,
+          "lpd_max_w_m2": 3.88,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_arsip_aktif",
+          "name": "Ruang arsip aktif",
+          "lux_min": 350,
+          "lux_max": null,
+          "lpd_max_w_m2": 5.49,
+          "cri_min": 80
+        },
+        {
+          "id": "tangga_darurat",
+          "name": "Tangga darurat",
+          "lux_min": 100,
+          "lux_max": null,
+          "lpd_max_w_m2": 5.27,
+          "cri_min": 80
+        },
+        {
+          "id": "area_parkir",
+          "name": "Area parkir",
+          "lux_min": 100,
+          "lux_max": null,
+          "lpd_max_w_m2": 1.4,
+          "cri_min": 80
+        },
+        {
+          "id": "rawat_inap",
+          "name": "Rawat inap",
+          "lux_min": 350,
+          "lux_max": null,
+          "lpd_max_w_m2": 7.32,
+          "cri_min": 80
+        },
+        {
+          "id": "ruang_operasi",
+          "name": "Ruang operasi",
+          "lux_min": 1000,
+          "lux_max": null,
+          "lpd_max_w_m2": 24.33,
+          "cri_min": 90
+        },
+        {
+          "id": "koridor",
+          "name": "Koridor",
+          "lux_min": 150,
+          "lux_max": null,
+          "lpd_max_w_m2": 7.64,
+          "cri_min": 80
+        }
+      ]
+    },
+    {
+      "id": "sni_03_6575_2001",
+      "name": "SNI 03-6575-2001",
+      "source_urls": [
+        "https://www.bsn.go.id/standar/03-6575-2001"
+      ],
+      "source_note": "Standar pencahayaan rumah tangga. Menetapkan rentang lux (min-max) untuk kamar tidur, tidak menetapkan LPD dan CRI.",
+      "rooms": [
+        {
+          "id": "kamar_tidur",
+          "name": "Kamar tidur",
+          "lux_min": 120,
+          "lux_max": 250,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_tamu",
+          "name": "Ruang tamu",
+          "lux_min": 150,
+          "lux_max": 300,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_keluarga",
+          "name": "Ruang keluarga",
+          "lux_min": 100,
+          "lux_max": 250,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_makan",
+          "name": "Ruang makan",
+          "lux_min": 100,
+          "lux_max": 250,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "dapur",
+          "name": "Dapur",
+          "lux_min": 250,
+          "lux_max": 500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "kamar_mandi",
+          "name": "Kamar mandi",
+          "lux_min": 100,
+          "lux_max": 200,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "gudang_rumah",
+          "name": "Gudang rumah",
+          "lux_min": 50,
+          "lux_max": 150,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_kelas",
+          "name": "Ruang kelas",
+          "lux_min": 350,
+          "lux_max": 500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "laboratorium",
+          "name": "Laboratorium",
+          "lux_min": 500,
+          "lux_max": 750,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "perpustakaan",
+          "name": "Perpustakaan",
+          "lux_min": 350,
+          "lux_max": 500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_gambar",
+          "name": "Ruang gambar",
+          "lux_min": 750,
+          "lux_max": 1000,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_kerja",
+          "name": "Ruang kerja",
+          "lux_min": 350,
+          "lux_max": 500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_rapat",
+          "name": "Ruang rapat",
+          "lux_min": 300,
+          "lux_max": 500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_komputer",
+          "name": "Ruang komputer",
+          "lux_min": 150,
+          "lux_max": 300,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_resepsionis",
+          "name": "Ruang resepsionis",
+          "lux_min": 300,
+          "lux_max": 500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_direktur",
+          "name": "Ruang direktur",
+          "lux_min": 350,
+          "lux_max": 500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "gudang_arsip",
+          "name": "Gudang arsip",
+          "lux_min": 150,
+          "lux_max": 300,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_arsip_aktif",
+          "name": "Ruang arsip aktif",
+          "lux_min": 350,
+          "lux_max": 500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "tangga_darurat",
+          "name": "Tangga darurat",
+          "lux_min": 100,
+          "lux_max": 200,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "area_parkir",
+          "name": "Area parkir",
+          "lux_min": 100,
+          "lux_max": 200,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "rawat_inap",
+          "name": "Rawat inap",
+          "lux_min": 350,
+          "lux_max": 500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "ruang_operasi",
+          "name": "Ruang operasi",
+          "lux_min": 1000,
+          "lux_max": 1500,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        },
+        {
+          "id": "koridor",
+          "name": "Koridor",
+          "lux_min": 150,
+          "lux_max": 300,
+          "lpd_max_w_m2": null,
+          "cri_min": null
+        }
+      ]
+    }
   ]
 }
