@@ -1,0 +1,60 @@
+name: Deploy Frontend to Vercel
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'vercel.json'
+      - '.github/workflows/deploy-vercel.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Vercel CLI
+        run: npm i -g vercel@latest
+
+      - name: Pull Vercel Environment
+        if: ${{ secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != '' }}
+        run: |
+          cd frontend
+          vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build Project Artifacts
+        if: ${{ secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != '' }}
+        run: |
+          cd frontend
+          vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy Project Artifacts to Vercel
+        if: ${{ secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != '' }}
+        run: |
+          cd frontend
+          vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Vercel not configured
+        if: ${{ secrets.VERCEL_TOKEN == '' || secrets.VERCEL_ORG_ID == '' || secrets.VERCEL_PROJECT_ID == '' }}
+        run: |
+          echo "⚠️ Vercel credentials not set"
+          echo ""
+          echo "Setup (GRATIS, tanpa CC):"
+          echo "1. Daftar di https://vercel.com (GitHub OAuth)"
+          echo "2. Import Project → pilih repo zeen112/progdas-2"
+          echo "3. Root Directory: frontend"
+          echo "4. Framework Preset: Vite"
+          echo "5. Build Command: npm run build"
+          echo "6. Output Directory: dist"
+          echo "7. Deploy → copy URL (https://progdas-2.vercel.app)"
+          echo ""
+          echo "Untuk GitHub Actions auto-deploy:"
+          echo "8. Vercel Dashboard → Settings → Tokens → Create Token"
+          echo "9. Project Settings → General → copy ORG_ID & PROJECT_ID"
+          echo "10. GitHub repo Settings → Secrets → Actions:"
+          echo "    - VERCEL_TOKEN: token dari step 8"
+          echo "    - VERCEL_ORG_ID: org ID dari step 9"
+          echo "    - VERCEL_PROJECT_ID: project ID dari step 9"
+          exit 1
