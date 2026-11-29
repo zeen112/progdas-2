@@ -21,11 +21,12 @@ from pydantic import BaseModel
 from app.store import (load_catalog, load_standards, load_tariffs,
                        save_design, load_design, list_designs,
                        check_design_id, read_lamp_rows,
-                       append_lamp_rows, DESIGN_ID_RE, slug, DesignNotFound, RowError)
+                       append_lamp_rows, DESIGN_ID_RE, DesignNotFound, RowError)
 from app.engine.model import DesignError, LampSpec, Params
-from app.engine.analysis import analyze_design, suggest, suggest_multiple
+from app.engine.analysis import analyze_design
+from app.engine.lumen import suggest, suggest_multiple
 from app.engine.circuit import analyze_circuit
-from app.pdf import build_pdf
+from app.pdf import build_pdf, slug
 from app.engine.geometry import validate_polygon
 
 
