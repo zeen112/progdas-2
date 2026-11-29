@@ -18,6 +18,12 @@ _PARAM_KEYS = {"llf", "cu", "reflection_k", "grid_m", "dim_min_power_f", "defaul
 
 
 def parse_params(raw: dict | None) -> Params:
+    """
+    Fitur: Parsing & Validasi Parameter Simulasi.
+    Cara kerja: Mengecek apakah kunci parameter yang dikirim pengguna dikenali oleh sistem,
+    mengonversi seluruh nilainya menjadi tipe float, lalu memvalidasi rentang angkanya
+    melalui objek Params sebelum digunakan pada perhitungan fotometri maupun kelistrikan.
+    """
     raw = raw or {}
     unknown = set(raw) - _PARAM_KEYS
     if unknown:
@@ -31,6 +37,12 @@ def parse_params(raw: dict | None) -> Params:
 
 
 def parse_room(room: dict) -> tuple[list[tuple[float, float]], float, float]:
+    """
+    Fitur: Parsing & Validasi Geometri Ruangan.
+    Cara kerja: Memvalidasi bentuk poligon denah ruangan (polygon_m) serta memastikan
+    ketinggian plafon (ceiling_height_m) dan bidang kerja (work_plane_height_m) bernilai
+    valid secara fisik (bidang kerja >= 0 dan plafon harus lebih tinggi dari bidang kerja).
+    """
     if not isinstance(room, dict) or "polygon_m" not in room:
         raise DesignError("Data ruangan tidak lengkap: polygon_m wajib diisi.")
     poly = validate_polygon(room["polygon_m"])
@@ -47,6 +59,12 @@ def parse_room(room: dict) -> tuple[list[tuple[float, float]], float, float]:
 
 
 def parse_lamps(raw_lamps: list, catalog: dict[str, LampSpec], poly) -> list[PlacedLamp]:
+    """
+    Fitur: Validasi Penempatan & Spesifikasi Lampu.
+    Cara kerja: Memeriksa setiap lampu yang ditempatkan pengguna terhadap katalog,
+    memastikan koordinat (x_m, y_m) berada di dalam area poligon ruangan (point_in_polygon),
+    serta memvalidasi tingkat peredupan (dim_level) sebelum membungkusnya menjadi objek PlacedLamp.
+    """
     placed = []
     for i, item in enumerate(raw_lamps or [], start=1):
         cid = item.get("catalog_id")
@@ -69,6 +87,18 @@ def parse_lamps(raw_lamps: list, catalog: dict[str, LampSpec], poly) -> list[Pla
 
 def analyze_design(design: dict, catalog: dict[str, LampSpec], standards: dict, tariffs: dict,
                    *, include_grid: bool = True) -> dict:
+    """
+    Fitur: Orkestrator Analisis Desain Pencahayaan & Kelistrikan Terpadu.
+    Cara kerja: Menggabungkan seluruh modul perhitungan (geometri, fotometri, standar SNI/kepatuhan,
+    estimasi biaya energi, dan analisis aliran daya/drop tegangan sirkuit) menjadi satu paket
+    laporan terstruktur lengkap dengan catatan asumsi dan peringatan teknis.
+    """
+    # ==============================================================================================
+    # 1. INISIALISASI & VALIDASI INPUT DASAR
+    # Fungsi: Memproses parameter simulasi, bentuk ruangan, daftar lampu terpasang, serta jenis
+    # skema pengkabelan (seri/paralel). Juga menghitung luas area dan jarak vertikal efektif (h)
+    # dari plafon ke bidang kerja.
+    # ==============================================================================================
     notes = Notes()
     params = parse_params(design.get("params"))
     poly, ceiling, plane = parse_room(design.get("room"))
@@ -79,14 +109,23 @@ def analyze_design(design: dict, catalog: dict[str, LampSpec], standards: dict, 
     if wiring_type not in ("parallel", "series"):
         raise DesignError("Jenis rangkaian harus seri atau paralel.")
 
-    # ---- asumsi yang selalu tampil ---------------------------------------------------------------
+    # ==============================================================================================
+    # 2. PENCATATAN ASUMSI STANDAR SISTEM
+    # Fungsi: Mendokumentasikan parameter bawaan (LLF, CU, faktor pantulan, daya minimum driver,
+    # dan resolusi grid) ke dalam objek Notes agar pengguna mengetahui dasar asumsi perhitungan.
+    # ==============================================================================================
     notes.add_assumption("llf", "Faktor kehilangan cahaya (LLF)", f"{params.llf:g}", "Asumsi bawaan; ubah sesuai kondisi perawatan.")
     notes.add_assumption("cu", "Koefisien pemanfaatan (CU)", f"{params.cu:g}", "Asumsi; hanya dipakai pada metode lumen dan saran otomatis. Ganti sesuai tabel produsen.")
     notes.add_assumption("k", "Faktor pantulan sederhana (k)", f"{params.reflection_k:g}", "Asumsi; 0 berarti cahaya langsung saja.")
     notes.add_assumption("f", "Daya minimum driver saat diredupkan (f)", f"{params.dim_min_power_f:g}", "Asumsi; P = P nominal × (f + (1 − f) × level).")
     notes.add_assumption("grid", "Jarak titik heatmap", f"{params.grid_m:g} m", "Titik tengah sel di dalam denah, pada bidang kerja.")
 
-    # ---- baris lampu -----------------------------------------------------------------------------
+    # ==============================================================================================
+    # 3. KALKULASI PARAMETER AKTUAL PER TITIK LAMPU
+    # Fungsi: Menghitung daya aktual (Watt) dan fluks cahaya aktual (Lumen) setiap lampu berdasarkan
+    # tingkat peredupan efektifnya. Jika data beam angle atau lumen kosong di katalog, blok ini
+    # menerapkan nilai bawaan atau menandai lampu tersebut agar tidak memicu kesalahan hitung.
+    # ==============================================================================================
     lamp_rows = []
     missing_lumen = []
     for i, l in enumerate(lamps):
@@ -110,7 +149,12 @@ def analyze_design(design: dict, catalog: dict[str, LampSpec], standards: dict, 
             "assumed_beam": assumed_beam, "cri": s.cri,
         })
 
-    # ---- heatmap & lux ---------------------------------------------------------------------------
+    # ==============================================================================================
+    # 4. SIMULASI FOTOMETRI (HEATMAP & STATISTIK LUX)
+    # Fungsi: Menghitung distribusi tingkat pencahayaan (Lux) pada grid bidang kerja menggunakan
+    # mesin fotometri. Menghasilkan matriks nilai grid untuk visualisasi heatmap serta statistik
+    # ringkasan (min, max, rata-rata, dan rasio kemerataan U0).
+    # ==============================================================================================
     heatmap = None
     lux = None
     lux_reason = ""
@@ -132,7 +176,12 @@ def analyze_design(design: dict, catalog: dict[str, LampSpec], standards: dict, 
                 "min": lux["min"], "max": lux["max"],
             }
 
-    # ---- kepatuhan -------------------------------------------------------------------------------
+    # ==============================================================================================
+    # 5. EVALUASI KEPATUHAN STANDAR RUANGAN
+    # Fungsi: Membandingkan hasil desain terhadap standar acuan yang dipilih (misal SNI) pada
+    # tiga indikator utama: kuat penerangan rata-rata (Lux), rapat daya pencahayaan (LPD), dan
+    # indeks renderasi warna (CRI), lalu menentukan status kelulusan keseluruhan.
+    # ==============================================================================================
     std_id = design.get("standard_id")
     type_id = (design.get("room") or {}).get("type_id")
     std = None
@@ -162,7 +211,11 @@ def analyze_design(design: dict, catalog: dict[str, LampSpec], standards: dict, 
     else:
         notes.warn("Standar dan jenis ruangan belum dipilih; kepatuhan belum bisa dinilai.")
 
-    # ---- energi & biaya --------------------------------------------------------------------------
+    # ==============================================================================================
+    # 6. ESTIMASI KONSUMSI ENERGI & BIAYA LISTRIK
+    # Fungsi: Menghitung total pemakaian energi (kWh) dan estimasi tagihan biaya listrik berdasarkan
+    # daya aktual lampu, durasi pemakaian (jam/hari dan hari/bulan), serta tarif listrik PLN/manual.
+    # ==============================================================================================
     energy = None
     cost_in = design.get("cost") or {}
     rate = cost_in.get("rp_per_kwh")
@@ -192,7 +245,12 @@ def analyze_design(design: dict, catalog: dict[str, LampSpec], standards: dict, 
         energy["tariff_effective_from"] = tariffs.get("effective_from") if tariff_label else None
         energy["tariff_effective_to"] = tariffs.get("effective_to") if tariff_label else None
 
-    # ---- sirkuit (pandapower) --------------------------------------------------------------------
+    # ==============================================================================================
+    # 7. ANALISIS KELISTRIKAN & DROP TEGANGAN SIRKUIT (PANDAPOWER)
+    # Fungsi: Memvalidasi pengelompokan lampu pada tiap jalur sirkuit (MCB/grup), menjumlahkan daya
+    # aktif (P) dan daya reaktif (Q), lalu mensimulasikan arus serta persentase jatuh tegangan
+    # (voltage drop) sesuai panjang dan luas penampang kabel tembaga.
+    # ==============================================================================================
     circuits_out = []
     used: dict[int, str] = {}
     for c_i, c in enumerate(design.get("circuits") or [], start=1):
@@ -243,6 +301,11 @@ def analyze_design(design: dict, catalog: dict[str, LampSpec], standards: dict, 
             if r["exceeds_limit"]:
                 notes.warn(f"Sirkuit {r['id']}: drop tegangan {r['drop_percent']:.2f}% melebihi batas {r['max_drop_percent']:g}%.")
 
+    # ==============================================================================================
+    # 8. PENYUSUNAN OUTPUT HASIL ANALISIS
+    # Fungsi: Mengemas seluruh hasil kalkulasi, metadata ruangan, asumsi, dan peringatan teknis
+    # menjadi satu dictionary siap pakai untuk respons API, pembuatan laporan PDF, maupun unit test.
+    # ==============================================================================================
     return {
         "name": design.get("name"),
         "disclaimer": DISCLAIMER,
