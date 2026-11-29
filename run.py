@@ -180,8 +180,8 @@ def main() -> None:
         threading.Thread(target=open_browser_when_ready, args=(url, port), daemon=True).start()
     sys.path.insert(0, str(BACKEND))
     import uvicorn
-    from app.main import app
-    uvicorn.run(app, host=HOST, port=port, log_level="warning")
+    from app.main import create_app
+    uvicorn.run(create_app(), host=HOST, port=port, log_level="warning")
 
 
 if __name__ == "__main__":

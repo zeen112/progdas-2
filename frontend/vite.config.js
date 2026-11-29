@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 const isGitHubPages = process.env.GITHUB_PAGES === 'true';
 const repoName = 'progdas-2';
-const API_BASE = 'https://zeen1037.pythonanywhere.com';
+const API_BASE = process.env.VITE_API_BASE ?? '';
 
 export default defineConfig({
   plugins: [react()],

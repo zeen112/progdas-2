@@ -1,0 +1,55 @@
+# Konteks build Docker: hanya yang dibutuhkan Dockerfile.
+# frontend/src dan frontend/package-lock.json TIDAK boleh diabaikan (dipakai npm ci + build).
+
+# Git & editor
+.git
+.gitignore
+.github
+.vscode
+.idea
+.DS_Store
+
+# Python: virtualenv, cache, artefak
+.venv
+venv
+env
+__pycache__
+**/__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+**/.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+*.egg-info
+build
+
+# Node
+node_modules
+**/node_modules
+frontend/node_modules
+npm-debug.log*
+yarn-error.log*
+
+# Hasil build frontend (dibangun ulang di stage 1 image)
+frontend/dist
+
+# Tes & hasil tes (tidak dipakai saat runtime)
+backend/tests
+backend/requirements-dev.txt
+*.log
+test-results
+coverage
+
+# Berkas lokal/deploy lain yang tidak perlu masuk image
+.replit
+replit.nix
+JALANKAN_PLANNER.bat
+vercel.json
+render.yaml
+Dockerfile
+.dockerignore
+README.md

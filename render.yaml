@@ -1,0 +1,33 @@
+# Blueprint Render untuk Planner Pencahayaan SNI (FastAPI + frontend Vite dalam satu container).
+#
+# Catatan penting:
+# - Aplikasi membaca env $PORT (dari Render) dan bind ke 0.0.0.0:$PORT lewat start.py,
+#   dengan 1 worker uvicorn supaya muat di RAM 512 MB.
+# - Free plan TIDAK punya persistent disk: filesystem bersifat ephemeral.
+#   Desain yang disimpan ke backend/designs akan HILANG setiap redeploy/restart.
+# - VITE_API_BASE kosong = frontend memanggil API same-origin (satu domain dengan backend).
+
+services:
+  - type: web
+    name: progdas-2-fullstack
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/standards
+    autoDeployTrigger: commit
+    envVars:
+      # Frontend build dengan API same-origin; jangan diisi URL absolut.
+      - key: VITE_API_BASE
+        value: ""
+      # Izinkan CORS dari domain Render (dibaca app.main).
+      - key: CORS_ALLOW_ALL
+        value: "1"
+      # Matplotlib tanpa display.
+      - key: MPLBACKEND
+        value: "Agg"
+      # Nonaktifkan pembatasan host only-localhost agar bisa diakses publik.
+      - key: LOCAL_ONLY
+        value: "0"

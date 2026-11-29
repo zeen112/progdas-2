@@ -1,15 +1,15 @@
 """API FastAPI — ringkas, hanya glue: validasi input, panggil fitur-fitur, kembalikan JSON."""
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 from dataclasses import asdict
 
-# Tambahkan folder root project ke Python path (parent of fitur_fitur)
-ROOT_DIR = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT_DIR))
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_DIR))
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,15 +18,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from fitur_fitur.store import (load_catalog, load_standards, load_tariffs,
-                               save_design, load_design, list_designs,
-                               check_design_id, read_lamp_rows,
-                               append_lamp_rows, DESIGN_ID_RE, slug, DesignNotFound, RowError)
-from fitur_fitur.models import DesignError, RoomStandard, LampSpec, Params
-from fitur_fitur.analysis import analyze_design, run_full, suggest, suggest_multiple
-from fitur_fitur.circuit import analyze_circuit
-from fitur_fitur.pdf import build_pdf
-from fitur_fitur.geometry import validate_polygon
+from app.store import (load_catalog, load_standards, load_tariffs,
+                       save_design, load_design, list_designs,
+                       check_design_id, read_lamp_rows,
+                       append_lamp_rows, DESIGN_ID_RE, slug, DesignNotFound, RowError)
+from app.engine.model import DesignError, LampSpec, Params
+from app.engine.analysis import analyze_design, suggest, suggest_multiple
+from app.engine.circuit import analyze_circuit
+from app.pdf import build_pdf
+from app.engine.geometry import validate_polygon
 
 
 # ---- Pydantic models at module level for proper OpenAPI schema ----
@@ -85,21 +85,23 @@ def create_app(data_dir: Path | None = None, designs_dir: Path | None = None) ->
             )}
         )
 
+    cors_origins = ["*"] if os.environ.get("CORS_ALLOW_ALL") == "1" else [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://zeen112.github.io",
+        "https://zeen112.github.io/progdas-2",
+    ]
+    cors_origins += [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
     app.add_middleware(
-            CORSMiddleware,
-            allow_origins=[
-                "http://localhost:5173",
-                "http://127.0.0.1:5173",
-                "https://zeen112.github.io",
-                "https://zeen112.github.io/progdas-2",
-            ],
-            allow_credentials=True,
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials="*" not in cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     # Serve frontend static files (built in frontend/dist)
-    frontend_dist = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if frontend_dist.is_dir():
         # Mount assets (JS, CSS, images) at /assets
         assets_dir = frontend_dist / "assets"
@@ -108,9 +110,10 @@ def create_app(data_dir: Path | None = None, designs_dir: Path | None = None) ->
 
     @app.middleware("http")
     async def host_guard(request, call_next):
-        host = request.headers.get("host", "")
-        if host and not host.startswith(("127.0.0.1", "localhost", "[::1]", "testserver")):
-            return JSONResponse({"detail": "Akses hanya diizinkan dari localhost"}, status_code=400)
+        if os.environ.get("LOCAL_ONLY", "1") == "1":
+            host = request.headers.get("host", "")
+            if host and not host.startswith(("127.0.0.1", "localhost", "[::1]", "testserver")):
+                return JSONResponse({"detail": "Akses hanya diizinkan dari localhost"}, status_code=400)
         return await call_next(request)
 
     def _err(e: DesignError) -> HTTPException:
@@ -310,7 +313,7 @@ def create_app(data_dir: Path | None = None, designs_dir: Path | None = None) ->
     @app.post("/api/circuit")
     def circuit_endpoint(req: CircuitIn):
         try:
-            from fitur_fitur.circuit import reactive_from_pf
+            from app.engine.circuit import reactive_from_pf
             q = reactive_from_pf(req.power_w, req.power_factor)
             res = analyze_circuit(req.power_w, q, req.length_m, req.cross_section_mm2)
             res["assumptions"] = [
@@ -376,9 +379,10 @@ def create_app(data_dir: Path | None = None, designs_dir: Path | None = None) ->
             # Use design name from input, fallback to result name, then to 'desain'
             design_name = design.name or result.get("name") or "desain"
             fname = f"{slug(design_name)}.pdf"
-            tmp = Path(tempfile.gettempdir()) / fname
-            tmp.write_bytes(pdf_bytes)
-            return FileResponse(tmp, filename=fname, media_type="application/pdf")
+            with tempfile.NamedTemporaryFile(prefix="planner-", suffix=".pdf", delete=False) as tmp:
+                tmp.write(pdf_bytes)
+                tmp_path = tmp.name
+            return FileResponse(tmp_path, filename=fname, media_type="application/pdf")
         except DesignError as e:
             raise _err(e)
         except FileNotFoundError as e:
@@ -416,7 +420,7 @@ def create_app(data_dir: Path | None = None, designs_dir: Path | None = None) ->
         return app.openapi()
 
     # ---- Frontend SPA routes (must be last to not intercept API routes) ----
-    frontend_dist = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if frontend_dist.is_dir():
         # Serve index.html for root
         @app.get("/")
